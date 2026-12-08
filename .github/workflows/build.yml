@@ -1,0 +1,44 @@
+﻿name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile with csc (no SDK, no NuGet)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" `
+            /nologo /target:winexe /optimize+ `
+            /out:dist\TerminalHotkey.exe `
+            /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+            src\TerminalHotkey.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test the argument parser
+        shell: pwsh
+        run: |
+          # no window station hotkeys in CI, but the parser must accept valid
+          # chords and reject broken ones before touching the OS
+          $exe = "dist\TerminalHotkey.exe"
+          & $exe --hotkey "CTRL+ALT+[" --target "powershell.exe" --test
+          $code = $LASTEXITCODE
+          Write-Host "exit code: $code"
+          # 0 = registered, 3 = already taken by something in the runner image;
+          # anything else means the parser or startup path is broken
+          if ($code -ne 0 -and $code -ne 3) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TerminalHotkey
+          path: dist/TerminalHotkey.exe
+          if-no-files-found: error
+
