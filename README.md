@@ -1,4 +1,6 @@
-﻿# TerminalHotkey
+# TerminalHotkey
+
+[![build](https://github.com/mrshadow7890/terminal-hotkey/actions/workflows/build.yml/badge.svg)](https://github.com/mrshadow7890/terminal-hotkey/actions/workflows/build.yml)
 
 Press **Ctrl + Alt + [** anywhere in Windows and a PowerShell window opens.
 
