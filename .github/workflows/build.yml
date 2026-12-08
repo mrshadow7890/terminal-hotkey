@@ -1,4 +1,4 @@
-﻿name: build
+name: build
 
 on:
   push:
@@ -26,15 +26,24 @@ jobs:
       - name: Smoke test the argument parser
         shell: pwsh
         run: |
-          # no window station hotkeys in CI, but the parser must accept valid
-          # chords and reject broken ones before touching the OS
+          # The exe is a GUI-subsystem binary: PowerShell does not wait for it and
+          # $LASTEXITCODE stays empty, so ask the process object for the real code.
           $exe = "dist\TerminalHotkey.exe"
-          & $exe --hotkey "CTRL+ALT+[" --target "powershell.exe" --test
-          $code = $LASTEXITCODE
-          Write-Host "exit code: $code"
-          # 0 = registered, 3 = already taken by something in the runner image;
-          # anything else means the parser or startup path is broken
-          if ($code -ne 0 -and $code -ne 3) { exit 1 }
+
+          # a valid chord must be accepted (0) or reported as already taken (3),
+          # because runner images may already own some combinations
+          $probe = Start-Process -FilePath $exe `
+            -ArgumentList '--hotkey "CTRL+ALT+[" --target "powershell.exe" --test' `
+            -Wait -PassThru -WindowStyle Hidden
+          Write-Host "valid chord exit code: $($probe.ExitCode)"
+          if ($probe.ExitCode -ne 0 -and $probe.ExitCode -ne 3) { exit 1 }
+
+          # a broken chord must be rejected with exit code 1
+          $bad = Start-Process -FilePath $exe `
+            -ArgumentList '--hotkey "NOPE" --test' `
+            -Wait -PassThru -WindowStyle Hidden
+          Write-Host "broken chord exit code: $($bad.ExitCode)"
+          if ($bad.ExitCode -ne 1) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:
